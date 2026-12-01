@@ -4,6 +4,7 @@
 #define _WIN32_WINNT 0x0601
 #include <windows.h>
 #include <commdlg.h>
+#include <shellapi.h>
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -92,6 +93,27 @@ int WINAPI wWinMain(HINSTANCE h,HINSTANCE,PWSTR,int show) {
     DWORD n=GetModuleFileNameW(nullptr,path.data(),static_cast<DWORD>(path.size()));
     if(!n || n>=path.size()) return 1;
     root=std::wstring(path.data(),n); root.resize(root.find_last_of(L'\\'));
+    int argc=0;
+    LPWSTR* argv=CommandLineToArgvW(GetCommandLineW(),&argc);
+    if(argv && argc>1) {
+        std::wstring arg=argv[1];
+        bool valid=false;
+        if(argc==2 && (arg==L"--new:word" || arg==L"--new:cell")) valid=true;
+        else if(argc==3 && arg==L"--open") {
+            std::vector<wchar_t> full(32768,0);
+            DWORD len=GetFullPathNameW(argv[2],static_cast<DWORD>(full.size()),full.data(),nullptr);
+            if(len && len<full.size() && allowed(full.data())) {
+                DWORD attrs=GetFileAttributesW(full.data());
+                if(attrs!=INVALID_FILE_ATTRIBUTES && !(attrs&FILE_ATTRIBUTE_DIRECTORY)) {
+                    arg=L"--edit="+std::wstring(full.data()); valid=true;
+                }
+            }
+        }
+        LocalFree(argv);
+        if(!valid) return 2;
+        return launch(nullptr,arg)?0:1;
+    }
+    if(argv) LocalFree(argv);
     WNDCLASSW wc{}; wc.hInstance=h; wc.lpfnWndProc=window; wc.lpszClassName=L"LocalWPSLauncher";
     wc.hCursor=LoadCursorW(nullptr,IDC_ARROW); wc.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);
     if(!RegisterClassW(&wc)) return 1;

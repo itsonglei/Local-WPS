@@ -33,7 +33,7 @@ jobs:
           @echo off
           call "$vs\Common7\Tools\VsDevCmd.bat" -arch=${{ matrix.arch }} -host_arch=x64
           if errorlevel 1 exit /b 1
-          cl /nologo /std:c++17 /utf-8 /O2 /MT /EHsc launcher\windows\main.cpp /Fe:launcher-out\Local-WPS.exe /link user32.lib gdi32.lib comdlg32.lib /SUBSYSTEM:WINDOWS,6.01
+          cl /nologo /std:c++17 /utf-8 /O2 /MT /EHsc launcher\windows\main.cpp /Fe:launcher-out\Local-WPS.exe /link user32.lib gdi32.lib comdlg32.lib shell32.lib /SUBSYSTEM:WINDOWS,6.01
           "@
           Set-Content -Path build-launcher.cmd -Value $batch -Encoding ascii
           cmd.exe /c build-launcher.cmd
@@ -41,6 +41,7 @@ jobs:
           Copy-Item launcher/windows/*.cmd launcher-out/
           Copy-Item docs/PORTABLE.md launcher-out/README.md
           Copy-Item engine/upstream.lock.json launcher-out/
+          Copy-Item launcher/windows/Prepare-Engine.ps1 launcher-out/
       - name: Validate executable architecture
         run: python -c "import sys; sys.path.insert(0,'tools'); from probe_windows import machine; from pathlib import Path; assert machine(Path('launcher-out/Local-WPS.exe')) == {'x86':0x14c,'x64':0x8664}['${{ matrix.arch }}']"
       - name: Assemble complete local candidate
@@ -56,6 +57,20 @@ jobs:
           name: Local-WPS-launcher-win-${{ matrix.arch }}
           path: launcher-out/
           if-no-files-found: error
+      - name: Real editor round-trip (interactive Windows runner)
+        shell: pwsh
+        run: |
+          python tests/make_fixtures.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./tests/editor_roundtrip.ps1 -Root (Resolve-Path assembled).Path -Fixtures (Resolve-Path fixtures).Path
+          python tests/check_roundtrip.py evidence/writer-edited.docx evidence/spreadsheet-edited.xlsx --edited
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Local-WPS-roundtrip-win-${{ matrix.arch }}
+          path: evidence/
+          if-no-files-found: warn
   mac:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
@@ -83,6 +98,8 @@ jobs:
           chmod +x launcher-out/Local-WPS.command
           cp docs/PORTABLE.md launcher-out/README.md
           cp engine/upstream.lock.json launcher-out/
+          cp launcher/macos/Prepare-Engine.command launcher-out/
+          chmod +x launcher-out/Prepare-Engine.command
           ditto -c -k --keepParent launcher-out Local-WPS-${{ matrix.target }}.zip
       - uses: actions/upload-artifact@v4
         with:
