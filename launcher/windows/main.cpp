@@ -11,7 +11,10 @@
 
 static const int NEW_DOC=101, NEW_SHEET=102, OPEN_FILE=103;
 static std::wstring root;
-static HFONT font=nullptr;
+static HFONT titleFont=nullptr, bodyFont=nullptr, cardFont=nullptr;
+static int dpi=96;
+static int px(int n){return MulDiv(n,dpi,96);}
+static COLORREF ink=RGB(29,40,57), muted=RGB(100,116,139), canvas=RGB(245,247,250);
 
 static void error(HWND owner,const wchar_t* message) {
     MessageBoxW(owner,message,L"Local-WPS",MB_OK|MB_ICONERROR);
@@ -34,7 +37,7 @@ static bool launch(HWND owner,const std::wstring& arg) {
         error(owner,L"未找到内核。请将官方 ZIP 解压到本程序旁的 engine 文件夹。");
         return false;
     }
-    const auto command=quote(exe)+L" "+quote(arg);
+    const auto command=quote(exe)+L" --keeplang:zh-CN "+quote(arg);
     std::vector<wchar_t> buf(command.begin(),command.end()); buf.push_back(0);
     STARTUPINFOW si{}; si.cb=sizeof(si); PROCESS_INFORMATION pi{};
     if(!CreateProcessW(exe.c_str(),buf.data(),nullptr,nullptr,FALSE,0,nullptr,dir.c_str(),&si,&pi)) {
@@ -63,20 +66,65 @@ static void pick(HWND owner) {
         launch(owner,L"--edit="+std::wstring(path.data()));
     } else if(CommDlgExtendedError()) error(owner,L"无法打开文件选择器。");
 }
-static void control(HWND hwnd,const wchar_t* klass,const wchar_t* text,int id,int x,int y,int w,int h,DWORD style) {
-    HWND c=CreateWindowExW(0,klass,text,WS_CHILD|WS_VISIBLE|style,x,y,w,h,hwnd,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);
-    SendMessageW(c,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);
+static HFONT makeFont(int size,int weight) {
+    return CreateFontW(-px(size),0,0,0,weight,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Microsoft YaHei");
+}
+static void label(HDC dc,RECT rect,const wchar_t* text,HFONT f,COLORREF color,UINT flags=DT_LEFT|DT_SINGLELINE|DT_VCENTER) {
+    auto old=SelectObject(dc,f);
+    SetBkMode(dc,TRANSPARENT); SetTextColor(dc,color);
+    DrawTextW(dc,text,-1,&rect,flags|DT_NOPREFIX);
+    SelectObject(dc,old);
+}
+static RECT rect(int x,int y,int w,int h){return RECT{px(x),px(y),px(x+w),px(y+h)};}
+static void rounded(HDC dc,RECT r,COLORREF fill,COLORREF stroke,int radius) {
+    HBRUSH brush=CreateSolidBrush(fill); HPEN pen=CreatePen(PS_SOLID,1,stroke);
+    auto b=SelectObject(dc,brush),p=SelectObject(dc,pen);
+    RoundRect(dc,r.left,r.top,r.right,r.bottom,px(radius),px(radius));
+    SelectObject(dc,b); SelectObject(dc,p); DeleteObject(brush); DeleteObject(pen);
+}
+static void button(HWND hwnd,const wchar_t* text,int id,int x,int y,int w,int h) {
+    HWND c=CreateWindowExW(0,L"BUTTON",text,WS_CHILD|WS_VISIBLE|BS_OWNERDRAW|WS_TABSTOP,px(x),px(y),px(w),px(h),hwnd,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),GetModuleHandleW(nullptr),nullptr);
+    SendMessageW(c,WM_SETFONT,reinterpret_cast<WPARAM>(bodyFont),TRUE);
 }
 static LRESULT CALLBACK window(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
     switch(msg) {
         case WM_CREATE:
-            font=static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
-            control(hwnd,L"STATIC",L"Local-WPS · 本地办公",0,24,22,320,24,0);
-            control(hwnd,L"STATIC",L"文件保存在本地。格式兼容性仍在测试。",0,24,58,340,24,0);
-            control(hwnd,L"BUTTON",L"新建文档",NEW_DOC,24,96,156,48,BS_PUSHBUTTON|WS_TABSTOP);
-            control(hwnd,L"BUTTON",L"新建表格",NEW_SHEET,194,96,156,48,BS_PUSHBUTTON|WS_TABSTOP);
-            control(hwnd,L"BUTTON",L"打开本地文件",OPEN_FILE,24,158,326,44,BS_PUSHBUTTON|WS_TABSTOP);
+            titleFont=makeFont(28,FW_SEMIBOLD); bodyFont=makeFont(14,FW_NORMAL); cardFont=makeFont(20,FW_SEMIBOLD);
+            button(hwnd,L"新建文档",NEW_DOC,32,142,244,142);
+            button(hwnd,L"新建表格",NEW_SHEET,292,142,244,142);
+            button(hwnd,L"打开本地文件",OPEN_FILE,32,302,504,52);
             return 0;
+        case WM_ERASEBKGND: {
+            RECT r; GetClientRect(hwnd,&r);
+            HBRUSH b=CreateSolidBrush(canvas); FillRect(reinterpret_cast<HDC>(wp),&r,b); DeleteObject(b);return 1;
+        }
+        case WM_PAINT:{
+            PAINTSTRUCT ps{}; HDC dc=BeginPaint(hwnd,&ps);
+            label(dc,rect(32,22,504,32),L"Local-WPS",cardFont,ink);
+            label(dc,rect(32,61,504,38),L"开始本地办公",titleFont,ink);
+            label(dc,rect(32,102,504,25),L"创建文档、处理表格，或打开电脑中的文件。",bodyFont,muted);
+            label(dc,rect(32,374,504,24),L"本地文件 · 无需登录   |   内核：ONLYOFFICE",bodyFont,muted);
+            EndPaint(hwnd,&ps);return 0;
+        }
+        case WM_DRAWITEM:{
+            auto* d=reinterpret_cast<DRAWITEMSTRUCT*>(lp);
+            if(!d || d->CtlType!=ODT_BUTTON)break;
+            HDC dc=d->hDC; RECT r=d->rcItem; bool active=(d->itemState&ODS_SELECTED)!=0;
+            const bool doc=d->CtlID==NEW_DOC, open=d->CtlID==OPEN_FILE;
+            const COLORREF accent=doc?RGB(37,99,235):RGB(22,125,86);
+            HBRUSH bg=CreateSolidBrush(canvas); FillRect(dc,&r,bg);DeleteObject(bg);
+            rounded(dc,r,active?RGB(230,236,245):RGB(255,255,255),RGB(216,224,234),16);
+            if(open){
+                label(dc,r,L"打开本地文件",cardFont,ink,DT_CENTER|DT_SINGLELINE|DT_VCENTER);
+            }else{
+                rounded(dc,rect(18,16,68,32),doc?RGB(231,239,255):RGB(222,244,233),doc?RGB(231,239,255):RGB(222,244,233),10);
+                label(dc,rect(18,16,68,32),doc?L"DOCX":L"XLSX",bodyFont,accent,DT_CENTER|DT_SINGLELINE|DT_VCENTER);
+                label(dc,rect(18,62,210,31),doc?L"新建文档":L"新建表格",cardFont,ink);
+                label(dc,rect(18,100,210,24),doc?L"文字、排版与审阅":L"数据、公式与图表",bodyFont,muted);
+            }
+            if(d->itemState&ODS_FOCUS){RECT focus=r; InflateRect(&focus,-px(5),-px(5));DrawFocusRect(dc,&focus);}
+            return TRUE;
+        }
         case WM_COMMAND:
             switch(LOWORD(wp)) {
                 case NEW_DOC: launch(hwnd,L"--new:word"); return 0;
@@ -84,7 +132,8 @@ static LRESULT CALLBACK window(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
                 case OPEN_FILE: pick(hwnd); return 0;
             }
             break;
-        case WM_DESTROY: PostQuitMessage(0); return 0;
+        case WM_DESTROY:
+            DeleteObject(titleFont);DeleteObject(bodyFont);DeleteObject(cardFont);PostQuitMessage(0);return 0;
     }
     return DefWindowProcW(hwnd,msg,wp,lp);
 }
@@ -114,10 +163,14 @@ int WINAPI wWinMain(HINSTANCE h,HINSTANCE,PWSTR,int show) {
         return launch(nullptr,arg)?0:1;
     }
     if(argv) LocalFree(argv);
+    SetProcessDPIAware();
+    HDC screen=GetDC(nullptr); if(screen){dpi=GetDeviceCaps(screen,LOGPIXELSX);ReleaseDC(nullptr,screen);}
     WNDCLASSW wc{}; wc.hInstance=h; wc.lpfnWndProc=window; wc.lpszClassName=L"LocalWPSLauncher";
-    wc.hCursor=LoadCursorW(nullptr,IDC_ARROW); wc.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);
+    wc.hIcon=LoadIconW(h,MAKEINTRESOURCEW(101)); wc.hCursor=LoadCursorW(nullptr,IDC_ARROW); wc.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);
     if(!RegisterClassW(&wc)) return 1;
-    HWND hwnd=CreateWindowExW(0,wc.lpszClassName,L"Local-WPS",WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,CW_USEDEFAULT,CW_USEDEFAULT,390,260,nullptr,nullptr,h,nullptr);
+    DWORD style=WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX;
+    RECT size={0,0,px(568),px(414)};AdjustWindowRect(&size,style,FALSE);
+    HWND hwnd=CreateWindowExW(0,wc.lpszClassName,L"Local-WPS",style,CW_USEDEFAULT,CW_USEDEFAULT,size.right-size.left,size.bottom-size.top,nullptr,nullptr,h,nullptr);
     if(!hwnd) return 1;
     ShowWindow(hwnd,show); UpdateWindow(hwnd);
     MSG msg{}; while(GetMessageW(&msg,nullptr,0,0)>0) {if(!IsDialogMessageW(hwnd,&msg)){TranslateMessage(&msg);DispatchMessageW(&msg);}}

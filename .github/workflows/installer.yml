@@ -1,0 +1,33 @@
+name: Windows standalone installer QA
+on:
+  push:
+    paths:
+      - 'installer/**'
+      - 'launcher/windows/**'
+      - 'tools/make_icon.py'
+      - '.github/workflows/installer.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86,x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: ./installer/windows/build.ps1 -Arch ${{ matrix.arch }}
+      - run: ./installer/windows/smoke.ps1 -Arch ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installer-evidence-${{ matrix.arch }}
+          path: evidence/
+          if-no-files-found: warn
+# No public binary upload until corresponding-source and licensing review.
