@@ -166,7 +166,7 @@ int WINAPI wWinMain(HINSTANCE h,HINSTANCE,PWSTR,int show) {
     SetProcessDPIAware();
     HDC screen=GetDC(nullptr); if(screen){dpi=GetDeviceCaps(screen,LOGPIXELSX);ReleaseDC(nullptr,screen);}
     WNDCLASSW wc{}; wc.hInstance=h; wc.lpfnWndProc=window; wc.lpszClassName=L"LocalWPSLauncher";
-    wc.hCursor=LoadCursorW(nullptr,IDC_ARROW); wc.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);
+    wc.hIcon=LoadIconW(h,MAKEINTRESOURCEW(101)); wc.hCursor=LoadCursorW(nullptr,IDC_ARROW); wc.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);
     if(!RegisterClassW(&wc)) return 1;
     DWORD style=WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX;
     RECT size={0,0,px(568),px(414)};AdjustWindowRect(&size,style,FALSE);
