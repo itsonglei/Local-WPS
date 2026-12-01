@@ -1,0 +1,31 @@
+name: Windows upstream engine probe
+on:
+  push:
+    paths:
+      - 'tools/probe_windows.py'
+      - 'tools/fetch_engine.py'
+      - 'engine/upstream.lock.json'
+      - '.github/workflows/windows-engine-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/probe_windows.py ${{ matrix.arch }} --report evidence/probe.json --work probe-work
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-probe-${{ matrix.arch }}
+          path: evidence/probe.json
+          if-no-files-found: warn

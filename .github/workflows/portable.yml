@@ -1,0 +1,119 @@
+name: Portable candidate build
+on:
+  push:
+    paths:
+      - 'launcher/**'
+      - 'tools/assemble_portable.py'
+      - 'engine/upstream.lock.json'
+      - '.github/workflows/portable.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86,x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile static-runtime launcher
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw "MSVC missing" }
+          New-Item -ItemType Directory -Path launcher-out | Out-Null
+          $batch = @"
+          @echo off
+          call "$vs\Common7\Tools\VsDevCmd.bat" -arch=${{ matrix.arch }} -host_arch=x64
+          if errorlevel 1 exit /b 1
+          cl /nologo /std:c++17 /utf-8 /O2 /MT /EHsc launcher\windows\main.cpp /Fe:launcher-out\Local-WPS.exe /link user32.lib gdi32.lib comdlg32.lib shell32.lib /SUBSYSTEM:WINDOWS,6.01
+          "@
+          Set-Content -Path build-launcher.cmd -Value $batch -Encoding ascii
+          cmd.exe /c build-launcher.cmd
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item launcher/windows/*.cmd launcher-out/
+          Copy-Item docs/PORTABLE.md launcher-out/README.md
+          Copy-Item engine/upstream.lock.json launcher-out/
+          Copy-Item launcher/windows/Prepare-Engine.ps1 launcher-out/
+      - name: Validate executable architecture
+        run: python -c "import sys; sys.path.insert(0,'tools'); from probe_windows import machine; from pathlib import Path; assert machine(Path('launcher-out/Local-WPS.exe')) == {'x86':0x14c,'x64':0x8664}['${{ matrix.arch }}']"
+      - name: Test system-only package preparation with verified upstream asset
+        shell: pwsh
+        run: |
+          python tools/fetch_engine.py DesktopEditors_${{ matrix.arch }}.zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item launcher-out assembled -Recurse
+          & ./assembled/Prepare-Engine.ps1 -Archive (Resolve-Path vendor/DesktopEditors_${{ matrix.arch }}.zip).Path
+      - name: Check runtime tree
+        shell: pwsh
+        run: |
+          if (!(Test-Path assembled/engine/DesktopEditors.exe)) { throw "engine missing" }
+          if (!(Test-Path assembled/Local-WPS.exe)) { throw "launcher missing" }
+          Get-Content assembled/upstream.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Local-WPS-launcher-win-${{ matrix.arch }}
+          path: launcher-out/
+          if-no-files-found: error
+      - name: Real editor round-trip (interactive Windows runner)
+        shell: pwsh
+        run: |
+          python tests/make_fixtures.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./tests/editor_roundtrip.ps1 -Root (Resolve-Path assembled).Path -Fixtures (Resolve-Path fixtures).Path
+          python tests/check_roundtrip.py evidence/writer-edited.docx evidence/spreadsheet-edited.xlsx --edited
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Local-WPS-roundtrip-win-${{ matrix.arch }}
+          path: evidence/
+          if-no-files-found: warn
+  mac:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            target: mac-intel
+          - runner: macos-latest
+            target: mac-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          bash -n launcher/macos/Local-WPS.command
+          bash -n launcher/macos/Prepare-Engine.command
+      - name: Prepare launcher archive
+        run: |
+          mkdir launcher-out
+          cp launcher/macos/Local-WPS.command launcher-out/
+          chmod +x launcher-out/Local-WPS.command
+          cp docs/PORTABLE.md launcher-out/README.md
+          cp engine/upstream.lock.json launcher-out/
+          cp launcher/macos/Prepare-Engine.command launcher-out/
+          chmod +x launcher-out/Prepare-Engine.command
+          ditto -c -k --keepParent launcher-out Local-WPS-${{ matrix.target }}.zip
+      - name: Test system-only package preparation with verified upstream asset
+        run: |
+          if [ "${{ matrix.target }}" = mac-intel ]; then name=ONLYOFFICE-x86_64.dmg; else name=ONLYOFFICE-arm.dmg; fi
+          python tools/fetch_engine.py "$name"
+          ditto launcher-out assembled
+          bash assembled/Prepare-Engine.command "$PWD/vendor/$name"
+          test -x assembled/engine/ONLYOFFICE.app/Contents/MacOS/ONLYOFFICE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Local-WPS-launcher-${{ matrix.target }}
+          path: Local-WPS-${{ matrix.target }}.zip
+          if-no-files-found: error

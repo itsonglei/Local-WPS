@@ -22,7 +22,7 @@ def p(t,bold=False):
 def writer(path, edited=False):
     rows = ''.join('<w:tr>'+''.join('<w:tc><w:tcPr><w:tcW w:w="2400" w:type="dxa"/></w:tcPr>'+p(t)+'</w:tc>' for t in row)+'</w:tr>' for row in [('项目','金额'),('办公用品','30')])
     table = '<w:tbl><w:tblPr><w:tblW w:w="4800" w:type="dxa"/><w:tblBorders>'+''.join(f'<w:{edge} w:val="single" w:sz="4"/>' for edge in ('top','left','bottom','right','insideH','insideV'))+'</w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="2400"/><w:gridCol w:w="2400"/></w:tblGrid>'+rows+'</w:tbl>'
-    body = p('离线办公验收',True)+p('中文文档兼容测试')+table+(p('离线编辑已保存') if edited else '')+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>'
+    body = p('离线办公验收',True)+p('中文文档兼容测试')+table+p('')+(p('离线编辑已保存') if edited else '')+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>'
     write_package(path,{'word/document.xml':f'<w:document xmlns:w="{W}"><w:body>{body}</w:body></w:document>'},{'word/document.xml':'wordprocessingml.document.main'},'word/document.xml')
 
 def spreadsheet(path, edited=False, wrong=False):

@@ -42,6 +42,17 @@ def check_sheet(path, edited):
         target = rel.get('Target')
         root = xml(z, target.lstrip('/') if target.startswith('/') else posixpath.normpath(posixpath.join('xl',target)))
         cells = {c.get('r'): c for c in root.iter(S+'c')}
+        strings = []
+        if 'xl/sharedStrings.xml' in z.namelist():
+            strings = [''.join(t.text or '' for t in si.iter(S+'t')) for si in xml(z,'xl/sharedStrings.xml').iter(S+'si')]
+        def cell_text(cell):
+            if cell.get('t') == 's':
+                return strings[int(cell.findtext(S+'v'))]
+            if cell.get('t') == 'inlineStr':
+                return ''.join(t.text or '' for t in cell.iter(S+'t'))
+            return cell.findtext(S+'v')
+        for ref, expected in [('A1','项目'),('B1','金额'),('A2','办公用品'),('A3','其他'),('A4','合计')]:
+            require(ref in cells and cell_text(cells[ref]) == expected, f'{ref} original text lost')
         for ref, expected in [('B2', 12 if edited else 10), ('B3', 20), ('B4', 32 if edited else 30)]:
             require(ref in cells, f'{ref} missing')
             val = cells[ref].findtext(S+'v')
