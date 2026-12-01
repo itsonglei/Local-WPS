@@ -1,0 +1,22 @@
+name: Developer QA
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qa:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p "test_*.py" -v
+      - run: python tests/selftest.py
+      - run: python tests/make_fixtures.py
+      - run: python tests/check_roundtrip.py fixtures/writer.docx fixtures/spreadsheet.xlsx

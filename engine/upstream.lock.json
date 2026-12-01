@@ -1,0 +1,37 @@
+{
+  "tag": "v10.0.0",
+  "source": "https://github.com/ONLYOFFICE/DesktopEditors/releases/tag/v10.0.0",
+  "status": "candidate; not certified on any platform",
+  "assets": [
+    {
+      "name": "DesktopEditors-x86_64.AppImage",
+      "url": "https://github.com/ONLYOFFICE/DesktopEditors/releases/download/v10.0.0/DesktopEditors-x86_64.AppImage",
+      "sha256": "3e4668d44f6881d1d8873b38ea9c9fd81b9c77132facdb735bfebfe960edb745",
+      "size": 425810424
+    },
+    {
+      "name": "DesktopEditors_x64.zip",
+      "url": "https://github.com/ONLYOFFICE/DesktopEditors/releases/download/v10.0.0/DesktopEditors_x64.zip",
+      "sha256": "54979d04f1cdca56deb0c62e0356355a45f392cdb54f04f6b7e436b1f44c3605",
+      "size": 397286158
+    },
+    {
+      "name": "DesktopEditors_x86.zip",
+      "url": "https://github.com/ONLYOFFICE/DesktopEditors/releases/download/v10.0.0/DesktopEditors_x86.zip",
+      "sha256": "c50f87c4f64082a20e5bc17c87f61374a92b3c5fe5169df4ba4a1b7afe4370b0",
+      "size": 381567612
+    },
+    {
+      "name": "ONLYOFFICE-arm.dmg",
+      "url": "https://github.com/ONLYOFFICE/DesktopEditors/releases/download/v10.0.0/ONLYOFFICE-arm.dmg",
+      "sha256": "9095cc8c46f1206237d690c7e146fada0d72dbf7f40c035cd5fd218b680c2deb",
+      "size": 340135365
+    },
+    {
+      "name": "ONLYOFFICE-x86_64.dmg",
+      "url": "https://github.com/ONLYOFFICE/DesktopEditors/releases/download/v10.0.0/ONLYOFFICE-x86_64.dmg",
+      "sha256": "769f514a1030aad3af0d654dff22b93ea11689afa3a59b98579a3ea19e3fa7a4",
+      "size": 352907862
+    }
+  ]
+}
