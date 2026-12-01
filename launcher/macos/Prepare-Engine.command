@@ -9,14 +9,18 @@ case "$(uname -m)" in
   x86_64) NAME=ONLYOFFICE-x86_64.dmg;;
   *) echo "Unsupported Mac architecture"; exit 1;;
 esac
-# plutil can read JSON on supported modern macOS; use the pinned values embedded in the lock.
-get_asset() {
-  /usr/bin/osascript -l JavaScript -e 'function run(argv){ObjC.import("Foundation");const data=$.NSData.dataWithContentsOfFile(argv[0]);const obj=JSON.parse(ObjC.unwrap($.NSString.alloc.initWithDataEncoding(data,$.NSUTF8StringEncoding)));const a=obj.assets.find(x=>x.name===argv[1]);if(!a)throw Error("missing asset");return [a.url,a.sha256,String(a.size)].join("\n")}' "$ROOT/upstream.lock.json" "$NAME"
-}
-META="$(get_asset)"
-URL="$(printf '%s\n' "$META" | sed -n '1p')"
-HASH="$(printf '%s\n' "$META" | sed -n '2p')"
-SIZE="$(printf '%s\n' "$META" | sed -n '3p')"
+# macOS 12+ preparation host: use built-in plist parser; runtime may be older.
+LOCK="$ROOT/upstream.lock.json"
+INDEX=0
+FOUND=0
+while ASSET_NAME="$(/usr/bin/plutil -extract "assets.$INDEX.name" raw -o - "$LOCK" 2>/dev/null)"; do
+  if [ "$ASSET_NAME" = "$NAME" ]; then FOUND=1; break; fi
+  INDEX=$((INDEX+1))
+done
+[ "$FOUND" = 1 ] || { echo "Missing locked asset"; exit 1; }
+URL="$(/usr/bin/plutil -extract "assets.$INDEX.url" raw -o - "$LOCK")"
+HASH="$(/usr/bin/plutil -extract "assets.$INDEX.sha256" raw -o - "$LOCK")"
+SIZE="$(/usr/bin/plutil -extract "assets.$INDEX.size" raw -o - "$LOCK")"
 TMP="$(mktemp -d "$ROOT/.prepare.XXXXXXXX")"
 MOUNT="$TMP/mount"
 mkdir "$MOUNT"

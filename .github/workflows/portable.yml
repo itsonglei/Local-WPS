@@ -44,8 +44,13 @@ jobs:
           Copy-Item launcher/windows/Prepare-Engine.ps1 launcher-out/
       - name: Validate executable architecture
         run: python -c "import sys; sys.path.insert(0,'tools'); from probe_windows import machine; from pathlib import Path; assert machine(Path('launcher-out/Local-WPS.exe')) == {'x86':0x14c,'x64':0x8664}['${{ matrix.arch }}']"
-      - name: Assemble complete local candidate
-        run: python tools/assemble_portable.py win-${{ matrix.arch }} --out assembled --launcher launcher-out/Local-WPS.exe
+      - name: Test system-only package preparation with verified upstream asset
+        shell: pwsh
+        run: |
+          python tools/fetch_engine.py DesktopEditors_${{ matrix.arch }}.zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item launcher-out assembled -Recurse
+          & ./assembled/Prepare-Engine.ps1 -Archive (Resolve-Path vendor/DesktopEditors_${{ matrix.arch }}.zip).Path
       - name: Check runtime tree
         shell: pwsh
         run: |
@@ -87,12 +92,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: bash -n launcher/macos/Local-WPS.command
-      - name: Assemble complete local candidate
-        run: python tools/assemble_portable.py ${{ matrix.target }} --out assembled
-      - name: Verify runtime tree and prepare launcher archive
+      - run: |
+          bash -n launcher/macos/Local-WPS.command
+          bash -n launcher/macos/Prepare-Engine.command
+      - name: Prepare launcher archive
         run: |
-          test -x assembled/engine/ONLYOFFICE.app/Contents/MacOS/ONLYOFFICE
           mkdir launcher-out
           cp launcher/macos/Local-WPS.command launcher-out/
           chmod +x launcher-out/Local-WPS.command
@@ -101,6 +105,13 @@ jobs:
           cp launcher/macos/Prepare-Engine.command launcher-out/
           chmod +x launcher-out/Prepare-Engine.command
           ditto -c -k --keepParent launcher-out Local-WPS-${{ matrix.target }}.zip
+      - name: Test system-only package preparation with verified upstream asset
+        run: |
+          if [ "${{ matrix.target }}" = mac-intel ]; then name=ONLYOFFICE-x86_64.dmg; else name=ONLYOFFICE-arm.dmg; fi
+          python tools/fetch_engine.py "$name"
+          ditto launcher-out assembled
+          bash assembled/Prepare-Engine.command "$PWD/vendor/$name"
+          test -x assembled/engine/ONLYOFFICE.app/Contents/MacOS/ONLYOFFICE
       - uses: actions/upload-artifact@v4
         with:
           name: Local-WPS-launcher-${{ matrix.target }}
