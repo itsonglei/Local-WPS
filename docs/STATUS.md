@@ -1,4 +1,7 @@
-# 2026-12-01
-PR #1 已合并，开发者 QA 三平台通过。
-PR #2：原版 Windows x86/x64 官方 ZIP 下载、哈希、解压、PE 架构确认；初次探针失败于进程转交与清理。修复后另行记录结果。
-新增 Win32 静态运行库启动器、macOS 双模块脚本及离线组装工具，CI 构建候选目录；公开产物只含启动器。尚无已验收一体包，尚无 Win7 实机、离线编辑往返、完整功能对标、签名/公证、对应源码审核。
+# 2026-12-01 — V0.1
+- PR #1 已合并；开发者 QA 三平台通过。
+- Windows x86/x64 原版 ZIP 下载、哈希、解压、PE 架构和启动探针通过：[46611837051](https://github.com/itsonglei/Local-WPS/actions/runs/46611837051)。
+- 四架构初版启动器和含真实内核的候选目录组装成功：[46612234986](https://github.com/itsonglei/Local-WPS/actions/runs/46612234986)。
+- Windows x86/x64 实际界面编辑 DOCX/XLSX 并保存，独立检查通过：[46612705396](https://github.com/itsonglei/Local-WPS/actions/runs/46612705396)。证据：x64 artifact 15469147696，x86 artifact 15467843134。
+- Windows 自带工具准备脚本运行成功；后置检查因缺少 upstream.json 失败，补充元数据后重新测试。macOS Intel 自带工具准备通过：[46613095229](https://github.com/itsonglei/Local-WPS/actions/runs/46613095229)。
+- 尚未完成：Win7/10/11 实机断网、干净系统、依赖排查、macOS UI 编辑、旧格式保存、完整 WPS 功能、签名/公证、上游对应源码和重分发许可审核。公开产物仅启动器，原版内核直接从上游获得，不能称已验收的一体包。

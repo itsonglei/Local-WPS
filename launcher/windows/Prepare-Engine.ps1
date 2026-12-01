@@ -25,5 +25,6 @@ try{
     Expand-Archive -LiteralPath $Archive -DestinationPath $stage
     if(!(Test-Path (Join-Path $stage 'DesktopEditors.exe'))){throw 'Invalid vendor ZIP layout'}
     Move-Item -LiteralPath $stage -Destination $target
+    @{target=$name;tag=$manifest.tag;asset=$asset;source=$manifest.source} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $root 'upstream.json') -Encoding UTF8
     Write-Host 'Prepared. Copy this whole folder to the offline PC; start Local-WPS.exe.'
 }finally{Remove-Item -LiteralPath $temp -Recurse -Force}
