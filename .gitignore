@@ -1,0 +1,6 @@
+vendor/
+__pycache__/
+*.pyc
+fixtures/
+*-edited.docx
+*-edited.xlsx
