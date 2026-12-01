@@ -62,6 +62,10 @@ jobs:
           name: Local-WPS-launcher-win-${{ matrix.arch }}
           path: launcher-out/
           if-no-files-found: error
+      - name: Capture launcher appearance
+        shell: pwsh
+        run: |
+          & ./tests/capture_launcher.ps1 -Executable (Resolve-Path assembled/Local-WPS.exe).Path
       - name: Real editor round-trip (interactive Windows runner)
         shell: pwsh
         run: |
